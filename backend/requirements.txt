@@ -1,9 +1,0 @@
-fastapi
-uvicorn
-requests
-pydantic
-gunicorn
-python-dotenv
-Flask
-flask-cors
-pymongo
