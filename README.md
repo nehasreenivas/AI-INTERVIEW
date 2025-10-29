@@ -20,7 +20,6 @@ This project is an AI-powered interview platform that dynamically generates inte
 
 Frontend: Next.js (React)
 Backend: FastAPI (Python)
-
 AI Model: OpenAI 
 Video Processing: MediaRecorder and OpenCV
 
