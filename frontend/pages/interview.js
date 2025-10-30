@@ -125,6 +125,9 @@ export default function Interview() {
       existingFeedback.push({
         feedback: res.data.feedback,
         score: res.data.score,
+        language_quality_score: res.data.language_quality_score,
+        filler_analysis: res.data.filler_analysis || null,
+        relevance_brevity_feedback: res.data.relevance_brevity_feedback || null,
       });
       localStorage.setItem("feedbackHistory", JSON.stringify(existingFeedback));
 

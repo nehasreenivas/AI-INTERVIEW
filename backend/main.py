@@ -6,7 +6,10 @@ import openai
 import PyPDF2
 from typing import Optional
 from gaze_analyzer import calculate_gaze_score
+from filler_analyzer import analyze_filler_words
+from evaluation_utils import analyze_brevity_and_relevance
 import os
+import re
 import uuid
 from dotenv import load_dotenv
 
@@ -110,10 +113,17 @@ Conversation so far:
 {context}
 
 Now, generate the NEXT most relevant question.
-Rules:
-- Base it on the candidate’s resume and past answers.
-- Follow up logically on the candidate’s last answer.
-- Keep it clear and single-sentence.
+Guidelines:
+- The question must be relevant to the candidate’s resume and recent answers.
+- Do NOT keep asking about “challenges” or “difficulties” — vary the focus.
+- Rotate across these dimensions:
+  1. Technical implementation (tools, models, frameworks used)
+  2. Project impact or results achieved
+  3. Collaboration, leadership, or communication
+  4. Problem-solving or innovation approach
+  5. Learning, motivation, or growth perspective
+- After two follow-ups on a topic, move to a different project or skill mentioned in the resume.
+- Keep the question concise and conversational (1–2 sentences max).
 """
 
     response = openai.ChatCompletion.create(
@@ -136,6 +146,7 @@ Rules:
 class AnswerRequest(BaseModel):
     answer: str
     session_id: str
+    
 
 
 @app.post("/analyze_answer")
@@ -162,14 +173,18 @@ Question:
 Answer:
 {req.answer}
 
-Analyze and return feedback as JSON with two fields:
-- "feedback": concise, professional evaluation in 2–3 lines.
-- "score": a number between 0 and 100 representing overall quality.
+Please evaluate the candidate's answer and provide output strictly in this format (no JSON, no markdown, no curly braces):
+
+
+Feedback: [concise, professional evaluation in 2–3 lines]
+Score: [a number between 0 and 100 representing overall quality.]
+Language Quality Score: [a number between 0 and 100 representing grammar, vocabulary, and sentence structure.]
 
 Provide feedback with:
 1. Evaluation of technical accuracy and clarity.
 2. Communication and confidence.
-3. Actionable improvement tips (1–2 sentences).
+3. Grammar and vocabulary usage (combined as Language Quality Score).
+4. Actionable improvement tips (1–2 sentences).
 Keep feedback short and professional.
 """
 
@@ -191,15 +206,75 @@ Keep feedback short and professional.
     except Exception:
         # fallback if GPT replies with plain text instead of JSON
         feedback = raw_reply
-        score = 70
+        match = re.search(r"Score[:\- ]+(\d{1,3})", raw_reply)
+        score = int(match.group(1)) if match else 70
+        
+    
+    language_match = re.search(r"Language Quality Score[:\- ]+(\d{1,3})", raw_reply)
+    language_score = int(language_match.group(1)) if language_match else 70
+        
+    # ✅ New addition: Filler word analysis
+    filler_result = analyze_filler_words(req.answer)
+    filler_score = filler_result["fluency_score"]
+    
+    brevity_relevance_result = analyze_brevity_and_relevance(req.answer, last_question)
+    relevance_score = brevity_relevance_result.get("relevance_score", 80)
+    brevity_feedback = brevity_relevance_result.get("brevity_feedback", "")
+    combined_summary = brevity_relevance_result.get("combined_summary", "")
+    
+    combined_feedback = (
+        f"{feedback}\n\n💬 Filler Word Analysis: {filler_result['filler_feedback']}"
+        f"🧩 Brevity & Relevance: {combined_summary}\n"
+        f"📊 Relevance Score: {relevance_score}/100\n"
+        f"📝 Brevity: {brevity_feedback}\n\n"
+    )
+    
+    
+    total_relevance = 0
+    brevity_feedbacks = []
+    count = 0
+
+    for conv in conversation:
+        if "relevance_score" in conv:
+            total_relevance += conv["relevance_score"]
+            count += 1
+        if "brevity_feedback" in conv:
+            brevity_feedbacks.append(conv["brevity_feedback"])
+
+    avg_relevance = round(total_relevance / count, 1) if count else 0
+
+    # Find the most common brevity feedback (e.g., “Too short”, “Balanced”, “Too long”)
+    from collections import Counter
+    if brevity_feedbacks:
+        common_brevity = Counter(brevity_feedbacks).most_common(1)[0][0]
+    else:
+        common_brevity = "Not enough data yet"
+
+    # --- Build a summary box for frontend display ---
+    overall_summary = {
+        "average_relevance_score": avg_relevance,
+        "common_brevity": common_brevity,
+        "summary_text": f"🧩 Overall Brevity & Relevance Summary:\n📊 Average Relevance Score: {avg_relevance}/100\n📝 Brevity: {common_brevity}"
+    }
+
 
     # Save answer + feedback
     if conversation:
         conversation[-1]["answer"] = req.answer
-        conversation[-1]["feedback"] = feedback
+        conversation[-1]["feedback"] = combined_feedback
         conversation[-1]["score"] = score
+        conversation[-1]["language_score"] = language_score
+        conversation[-1]["filler_score"] = filler_score
+        conversation[-1]["relevance_score"] = relevance_score
 
-    return {"feedback": feedback, "score": score}
+    return {
+        "feedback": combined_feedback, 
+        "score": score, 
+        "language_quality_score": language_score,
+        "brevity_relevance": brevity_relevance_result,
+        "overall_summary": overall_summary,
+        "filler_analysis": filler_result 
+    }
 
 
 # ✅ Upload Final Interview Video

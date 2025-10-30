@@ -7,6 +7,12 @@ export default function Feedback() {
   const [videoUrl, setVideoUrl] = useState(null);
   const [overallScore, setOverallScore] = useState(0);
   const [gazeScore, setGazeScore] = useState(null);
+  const [languageScore, setLanguageScore] = useState(0);
+  const [overallSummary, setOverallSummary] = useState(null);
+  const [overallFluency, setOverallFluency] = useState({
+    average_fluency_score: "N/A",
+    average_filler_count: "N/A",
+  });
 
   useEffect(() => {
     const storedFeedback = JSON.parse(localStorage.getItem("feedbackHistory")) || [];
@@ -22,6 +28,68 @@ export default function Feedback() {
       const totalScore = storedFeedback.reduce((acc, fb) => acc + (fb.score || 0), 0);
       const averageScore = totalScore / storedFeedback.length;
       setOverallScore(Math.round(averageScore));
+
+      const totalLangScore = storedFeedback.reduce(
+        (acc, fb) => acc + (fb.language_quality_score || 0),
+        0
+      );
+      const avgLang = totalLangScore / storedFeedback.length;
+      setLanguageScore(Math.round(avgLang));
+
+      const relevanceScores = [];
+      const brevityTexts = [];
+      const fluencyScores = [];
+      const fillerCounts = [];
+      
+      storedFeedback.forEach((fb) => {
+        // 📊 Relevance + Brevity from feedback text
+        if (typeof fb.feedback === "string") {
+          const relevanceMatch = fb.feedback.match(/📊\s*Relevance Score:\s*(\d+)\/100/i);
+          const brevityMatch = fb.feedback.match(/📝\s*Brevity:\s*([^\n]+)/i);
+          if (relevanceMatch) relevanceScores.push(parseInt(relevanceMatch[1]));
+          if (brevityMatch) brevityTexts.push(brevityMatch[1].trim());
+        }
+        
+        // 🗣️ Fluency + Filler Count from structured data (preferred)
+        if (fb.filler_analysis) {
+          if (typeof fb.filler_analysis.fluency_score === "number") {
+            fluencyScores.push(fb.filler_analysis.fluency_score);
+          }
+          if (typeof fb.filler_analysis.filler_count === "number") {
+            fillerCounts.push(fb.filler_analysis.filler_count);
+          }
+        }
+      });
+
+      let avgRelevance = relevanceScores.length > 0
+        ? relevanceScores.reduce((a, b) => a + b, 0) / relevanceScores.length
+        : "N/A";
+      
+        
+      let commonBrevity = brevityTexts.length > 0
+        ? brevityTexts[Math.floor(brevityTexts.length / 2)]
+        : "N/A";
+
+      let avgFluency = fluencyScores.length > 0
+        ? fluencyScores.reduce((a, b) => a + b, 0) / fluencyScores.length
+        : "N/A";
+      
+      let avgFillerCount = fillerCounts.length > 0
+        ? fillerCounts.reduce((a, b) => a + b, 0) / fillerCounts.length
+        : "N/A";
+
+            
+      setOverallSummary({
+        average_relevance_score: avgRelevance === "N/A" ? "N/A" : Math.round(avgRelevance),
+        common_brevity: commonBrevity,
+      });
+
+      setOverallFluency({
+      average_fluency_score:
+        avgFluency === "N/A" ? "N/A" : Math.round(avgFluency),
+      average_filler_count:
+        avgFillerCount === "N/A" ? "N/A" : (avgFillerCount),
+    });
     }
   }, []);
 
@@ -84,9 +152,80 @@ export default function Feedback() {
                     )
                   : <li>No feedback available</li>}
               </ul>
+
+              {/* ✅ NEW: Filler word analysis */}
+              {fb.filler_analysis && (
+                <div style={{
+                  marginTop: "8px",
+                  background: "#eef2ff",
+                  padding: "8px",
+                  borderRadius: "8px"
+                }}>
+                  
+                  <strong>🗣️ Fluency & Filler Word Analysis:</strong>
+                  <p>Filler Count: {fb.filler_analysis.filler_count}</p>
+                  <p>Fluency Score: {fb.filler_analysis.fluency_score}/100</p>
+                  <p style={{ color: "#6b21a8" }}>{fb.filler_analysis.filler_feedback}</p>
+                </div>
+              )} 
+              
             </li>
           ))}
         </ul>
+
+
+        {/* ✅ Final Overall Relevance & Brevity Summary (Displayed Once) */}
+        {overallSummary && (
+          <div
+          style={{
+            marginTop: "15px",
+            background: "#ecfdf5",
+            borderRadius: "10px",
+            padding: "15px",
+          }}
+          >
+            <h3 style={{ color: "#065f46", fontSize: "18px" }}>
+              🧩 Overall Brevity & Relevance Summary
+            </h3>
+            <p style={{ color: "#047857", fontSize: "16px" }}>
+              <strong>📊 Average Relevance Score:</strong>{" "}
+              {overallSummary.average_relevance_score}/100
+            </p>
+            <p style={{ color: "#047857", fontSize: "16px" }}>
+              <strong>📝 Brevity:</strong> {overallSummary.common_brevity}
+            </p>
+          </div>
+        )}
+
+        <div style={{
+          backgroundColor: "#E3F2FD",
+          padding: "15px",
+          borderRadius: "8px",
+          marginTop: "15px",
+          color: "#0D47A1"
+        }}>
+          <h3>🗣️ Overall Fluency & Filler Word Summary</h3>
+          <p>💬 Average Filler Count: {overallFluency.average_filler_count}</p>
+          <p>🧮 Average Fluency Score: {overallFluency.average_fluency_score}/100</p>
+        </div>
+        
+        {/* 🟩 Overall Grammar & Vocabulary Score Box */}
+        <div
+        style={{
+          marginTop: "20px",
+          background: "#e0f2fe",
+          padding: "10px 15px",
+          borderRadius: "8px",
+          border: "1px solid #bae6fd",
+          textAlign: "center",
+        }}>
+          <strong style={{ color: "#1e3a8a", fontSize: "18px" }}>
+            📝 Overall Grammar & Vocabulary Score:
+          </strong>
+          <p style={{ margin: "5px 0", color: "#1e3a8a", fontSize: "16px" }}>
+            {languageScore}/100
+          </p>
+        </div>
         <p><strong>Gaze Score:</strong> {gazeScore !== null ? `${gazeScore}%` : "N/A"}</p>
 
 
