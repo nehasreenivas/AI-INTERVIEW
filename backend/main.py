@@ -63,7 +63,7 @@ async def start_without_resume():
 
     # First question for no-resume interviews
     first_question = (
-        "Tell me about yourself, your strongest skills, and the projects you’ve worked on."
+        "Can you tell me in detail about yourself your background, your strongest technical and interpersonal skills, and some of the key projects you’ve worked on that best demonstrate your expertise and problem-solving abilities?"
     )
 
     sessions[session_id]["conversation"].append({
@@ -162,7 +162,9 @@ async def analyze_answer(req: AnswerRequest):
     last_question = conversation[-1]["question"] if conversation else "N/A"
 
     prompt = f"""
-You are an interview evaluator.
+You are an expert interview evaluator providing specific, contextual feedback — not generic summaries.
+
+Evaluate the candidate’s answer strictly in the context of the question asked and the resume.
 
 Candidate Resume:
 {resume_text}
@@ -176,7 +178,7 @@ Answer:
 Please evaluate the candidate's answer and provide output strictly in this format (no JSON, no markdown, no curly braces):
 
 
-Feedback: [concise, professional evaluation in 2–3 lines]
+Feedback: [concise, professional evaluation in 1–2 lines, no bullet points, no explanations.]
 Score: [a number between 0 and 100 representing overall quality.]
 Language Quality Score: [a number between 0 and 100 representing grammar, vocabulary, and sentence structure.]
 
@@ -184,7 +186,6 @@ Provide feedback with:
 1. Evaluation of technical accuracy and clarity.
 2. Communication and confidence.
 3. Grammar and vocabulary usage (combined as Language Quality Score).
-4. Actionable improvement tips (1–2 sentences).
 Keep feedback short and professional.
 """
 

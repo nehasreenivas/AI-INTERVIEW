@@ -27,7 +27,7 @@ export default function Feedback() {
     if (storedFeedback.length > 0) {
       const totalScore = storedFeedback.reduce((acc, fb) => acc + (fb.score || 0), 0);
       const averageScore = totalScore / storedFeedback.length;
-      setOverallScore(Math.round(averageScore));
+      
 
       const totalLangScore = storedFeedback.reduce(
         (acc, fb) => acc + (fb.language_quality_score || 0),
@@ -77,6 +77,17 @@ export default function Feedback() {
       let avgFillerCount = fillerCounts.length > 0
         ? fillerCounts.reduce((a, b) => a + b, 0) / fillerCounts.length
         : "N/A";
+
+      const safe = (v, fallback = 0) => (typeof v === "number" && !isNaN(v) ? v : fallback);
+    
+      const combinedOverall =
+        averageScore * 0.4 +
+        avgRelevance * 0.15 +
+        avgFluency * 0.15 +
+        avgLang * 0.15 +
+        gazeScore * 0.15;
+
+    setOverallScore(Math.round(combinedOverall));
 
             
       setOverallSummary({
@@ -143,7 +154,7 @@ export default function Feedback() {
               <strong style={{ color: "#4f46e5" }}>Score: {fb.score}/100</strong>
               <ul style={{ marginTop: "8px" }}>
                 {typeof fb.feedback === "string"
-                  ? fb.feedback.split(/[\n•-]+/).map((line, i) =>
+                  ? fb.feedback.split(/[\n•-]+/).filter(line => !/Actionable improvement tips/i.test(line) && !/Language Quality Score/i.test(line) && !/Relevance Score/i.test(line) && !/Brevity:/i.test(line)).map((line, i) =>
                       line.trim() ? (
                         <li key={i} style={styles.feedbackLine}>
                           {line.trim().replace(/^\d+\.\s*/, "")}
@@ -151,24 +162,7 @@ export default function Feedback() {
                       ) : null
                     )
                   : <li>No feedback available</li>}
-              </ul>
-
-              {/* ✅ NEW: Filler word analysis */}
-              {fb.filler_analysis && (
-                <div style={{
-                  marginTop: "8px",
-                  background: "#eef2ff",
-                  padding: "8px",
-                  borderRadius: "8px"
-                }}>
-                  
-                  <strong>🗣️ Fluency & Filler Word Analysis:</strong>
-                  <p>Filler Count: {fb.filler_analysis.filler_count}</p>
-                  <p>Fluency Score: {fb.filler_analysis.fluency_score}/100</p>
-                  <p style={{ color: "#6b21a8" }}>{fb.filler_analysis.filler_feedback}</p>
-                </div>
-              )} 
-              
+              </ul>   
             </li>
           ))}
         </ul>

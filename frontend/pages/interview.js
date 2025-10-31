@@ -31,7 +31,7 @@ export default function Interview() {
     } else {
       if (withoutResume === "true") {
         // 🔹 Instantly set the first question (no waiting)
-        setQuestion("Tell me about yourself, your strongest skills, and projects.");
+        setQuestion("Can you tell me in detail about yourself your background, your strongest technical and interpersonal skills, and some of the key projects you’ve worked on that best demonstrate your expertise and problem-solving abilities?");
       } else {
         // 🔹 Resume uploaded → fetch AI’s first question
         askQuestion(""); 
@@ -224,10 +224,16 @@ export default function Interview() {
           </button>
         </div>
 
-        {feedback && (
+        {false &&feedback && (
           <div style={styles.feedback}>
             <h3>Feedback & Score:</h3>
-            <p>{feedback}</p>
+            <p>{feedback
+              .replace(/Language Quality Score:[^\n]*/g, "")
+              .replace(/💬 Filler Word Analysis:[^\n]*/g, "")
+              .replace(/📊 Relevance Score:[^\n]*/g, "")
+              .replace(/📝 Brevity:[^\n]*/g, "")
+              .replace(/🧩 Brevity & Relevance:[\s\S]*?(?=📊|📝|$)/g, "")
+              .trim()}</p>
           </div>
         )}
       </div>
